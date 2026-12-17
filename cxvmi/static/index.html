@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CxVMI · Stray Electron Simulation</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/viewer.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="frame mast">
+      <div class="wordmark"><span class="mark" aria-hidden="true">⊕</span> CxVMI</div>
+      <span class="mast-divider"></span>
+      <span class="section-name">Monte Carlo simulation</span>
+      <a class="guide-link" href="cxvmi-simulation-guide.html" target="_blank" rel="noopener">Simulation guide <span aria-hidden="true">↗</span></a>
+    </div>
+    <div class="frame intro">
+      <h1>Stray electron escape</h1>
+      <p>Compare a vertical mirror with a square wire grid at the mouth of a hollow cylinder.</p>
+    </div>
+  </header>
+
+  <main class="frame layout">
+    <aside class="panel settings">
+      <div class="settings-head"><h2>Run settings</h2><button type="button" class="text-button" id="defaults">Reset</button></div>
+      <form id="parameters">
+        <fieldset>
+          <legend>Source and field</legend>
+          <div class="fields">
+            <label class="wide">Beam stop<select name="geometry"><option value="both">Compare both stops</option><option value="mirror">Vertical mirror</option><option value="mesh">Mesh and hollow</option></select></label>
+            <label>Primary energy<span><input name="energy_ev" type="number" step="any" min=".0001" required><small>eV</small></span></label>
+            <label>Secondary energy<span><input name="secondary_energy_ev" type="number" step="any" min=".0001" required><small>eV</small></span></label>
+            <label>Stop distance<span><input name="distance_mm" type="number" step="any" min=".0001" required><small>mm</small></span></label>
+            <label>Stop radius<span><input name="radius_mm" type="number" step="any" min=".0001" required><small>mm</small></span></label>
+            <label class="wide">Field magnitude<span><input name="field_v_mm" type="number" step="any" min="0" required><small>V/mm</small></span></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Mesh and illuminated spot</legend>
+          <div class="fields">
+            <label class="wide">Wire layout<select name="mesh_layout"><option value="square">Square grid</option><option value="parallel">Parallel wires</option></select></label>
+            <label>Wire pitch<span><input name="wire_pitch_mm" type="number" step="any" min=".0001" required><small>mm</small></span></label>
+            <label>Wire diameter<span><input name="wire_diameter_mm" type="number" step="any" min=".0001" required><small>mm</small></span></label>
+            <label>Wire offset<span><input name="wire_offset_mm" type="number" step="any" required><small>mm</small></span></label>
+            <label>Laser spot radius<span><input name="spot_radius_mm" type="number" step="any" min=".0001" required><small>mm</small></span></label>
+            <label class="wide">Cylinder wall thickness<span><input name="cylinder_wall_mm" type="number" step="any" min="0" required><small>mm</small></span></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Surface interactions</legend>
+          <div class="fields">
+            <label>Elastic probability<span><input name="scatter_percent" type="number" step="any" min="0" max="100" required><small>%</small></span></label>
+            <label>Scattering law<select name="scatter_law"><option value="specular">Specular</option><option value="diffuse">Diffuse cosine</option></select></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Sampling</legend>
+          <div class="fields">
+            <label>Primaries<span><input name="primaries" type="number" min="0" max="250000" step="1" required></span></label>
+            <label>Secondaries<span><input name="secondaries" type="number" min="0" max="250000" step="1" required></span></label>
+            <label>Random seed<span><input name="seed" type="number" step="1" required></span></label>
+            <label>Collision limit<span><input name="max_collisions" type="number" min="1" step="1" required></span></label>
+          </div>
+        </fieldset>
+        <button id="run" type="submit" class="run-button">Run simulation <span aria-hidden="true">→</span></button>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+      </form>
+    </aside>
+
+    <section class="results" aria-label="Simulation results">
+      <div class="result-head">
+        <div><h2>Escape fraction</h2><p id="denominator">Strays per eligible arrival at the stop footprint.</p></div>
+        <div class="segmented" id="source-tabs" aria-label="Electron source">
+          <button type="button" data-source="primary" aria-pressed="true">Primary</button>
+          <button type="button" data-source="secondary" aria-pressed="false">Secondary</button>
+        </div>
+      </div>
+      <div id="cards" class="comparison" aria-label="Select beam stop"></div>
+
+      <section class="panel plot-panel">
+        <div class="plot-head">
+          <div><h2>Sample trajectories</h2><p id="chart-subtitle">Select a beam stop to inspect its paths.</p></div>
+          <div class="plot-tools">
+            <label><span class="sr-only">Projection</span><select id="projection" aria-label="Projection"><option value="radial">Axial × radial</option><option value="y">x × y</option><option value="z">x × z</option><option value="front">y × z (front)</option></select></label>
+            <button type="button" class="small-button" id="equal-scale" aria-pressed="true" title="Use the same pixels per millimeter on both axes" hidden>1:1 scale</button>
+            <button type="button" class="small-button" id="fit" title="Fit plot">Fit</button>
+          </div>
+        </div>
+        <div class="plot-wrap">
+          <canvas id="plot" aria-label="Electron trajectory plot. Drag to pan, scroll to zoom, and double-click to fit."></canvas>
+          <div id="plot-empty" class="plot-empty" hidden>No trajectories in this view.</div>
+        </div>
+        <div id="legend" class="legend" aria-label="Toggle trajectory outcomes"></div>
+        <div class="marker-key" role="group" aria-label="Trajectory markers">
+          <span><i class="launch-symbol" aria-hidden="true"></i>Launch point</span>
+          <span><i class="end-symbol" aria-hidden="true"></i>Endpoint</span>
+        </div>
+        <p class="plot-foot">Scroll to zoom · Drag to pan · Double-click to fit · Use the front view to see both wire directions.</p>
+      </section>
+
+      <section class="panel outcome-panel">
+        <div class="plot-head">
+          <div><h2>Trajectory outcomes</h2><p>Counts and shares of all launches for the selected stop and source.</p></div>
+          <div class="run-files">
+            <button type="button" class="small-button" id="load">Load run</button>
+            <button type="button" class="small-button" id="export" disabled>Save run</button>
+            <input type="file" id="run-file" accept=".json,application/json" hidden>
+          </div>
+        </div>
+        <div class="results-folder" id="results-folder" hidden>
+          <label for="results-folder-name">Results folder</label>
+          <input id="results-folder-name" type="text" readonly placeholder="Choose a folder">
+          <button type="button" class="small-button" id="choose-results-folder">Choose folder</button>
+          <button type="button" class="small-button" id="clear-results-folder" aria-label="Clear results folder" hidden>Clear</button>
+        </div>
+        <p class="file-status" id="file-status" role="status" hidden></p>
+        <div id="outcomes"></div>
+      </section>
+      <p class="assumptions">Primary launches are isotropic. Secondary fractions are conditional on an emitted, initially left-going electron. The field accelerates electrons to the right.</p>
+      <p id="runtime-credit" class="assumptions" hidden>Browser Python uses <a href="https://github.com/pyodide/pyodide/tree/0.29.0">Pyodide 0.29.0 source</a> under the Mozilla Public License 2.0.</p>
+    </section>
+  </main>
+</body>
+</html>

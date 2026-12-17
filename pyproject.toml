@@ -1,0 +1,6 @@
+[project]
+name = "cxvmi"
+version = "0.2.0"
+description = "Monte Carlo model of stray electrons at coaxial VMI beam stops"
+requires-python = ">=3.13"
+dependencies = []
